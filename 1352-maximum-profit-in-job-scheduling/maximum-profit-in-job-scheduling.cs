@@ -35,29 +35,31 @@ public class Solution
 
         return maxProfit[size - 1];
 
+        // Find the index of the last compatible job which ends before the start time of the current job
         int FindLastCompatibleJobIndex(int currentIndex)
         {
-            int left = 0, right = currentIndex - 1;
+            return BinarySearch(0, currentIndex - 1);
 
-            while (left <= right)
+            int BinarySearch(int li, int ls)
             {
-                int m = (left + right) >> 1;
+                // Stop if we have no more elements to search
+                if (li > ls)
+                {
+                    return -1;
+                }
 
+                // Get the middle index of the current search range
+                int m = (li + ls) >> 1;
+
+                // Check if the current job's start time is within the range of the middle job's end time
                 if (jobs[m].End <= jobs[currentIndex].Start && jobs[currentIndex].Start < jobs[m + 1].End)
                 {
                     return m;
                 }
 
-                if (jobs[m].End > jobs[currentIndex].Start)
-                {
-                    right = m - 1;
-                    continue;
-                }
-
-                left = m + 1;
+                // If the middle job's end time is greater than the current job's start time, search the left half; otherwise, search the right half
+                return jobs[m].End > jobs[currentIndex].Start ? BinarySearch(li, m - 1) : BinarySearch(m + 1, ls);
             }
-
-            return -1;
         }
     }
 
