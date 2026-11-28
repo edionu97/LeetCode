@@ -63,5 +63,5 @@ public class Solution
         }
     }
 
-    public record struct Job(int Start, int End, int Profit);
+    public record Job(int Start, int End, int Profit);
 }
