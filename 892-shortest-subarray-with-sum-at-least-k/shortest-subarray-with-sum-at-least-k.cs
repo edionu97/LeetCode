@@ -1,5 +1,4 @@
-
-public class Solution
+public class Solution 
 {
     public int ShortestSubarray(int[] nums, int k)
     {
@@ -20,79 +19,77 @@ public class Solution
             prefix[i + 1] = new Pair(i, prefix[i].Sum + nums[i]);
         }
 
+
         /**
-         * Now that we have computed the prefix sums, we can calculate the sum of any
-         * subarray [i..j] in constant time:
-         *
-         *     sum(i, j) = prefix[j] - prefix[i - 1]
-         *
-         * We need to find all contiguous subarrays [i..j] whose sum is at least k.
-         * This is equivalent to:
-         *
-         *     prefix[j] - prefix[i - 1] >= k
-         *     <=> prefix[i - 1] <= prefix[j] - k
-         *
-         * In other words, for each index j, we need to find an index p < j such that:
-         *
-         *     prefix[p] <= prefix[j] - k
-         *
-         * Since we want the shortest possible subarray, we should choose the largest
-         * possible index p satisfying this condition.
-         *
-         * We can sort the prefix sums by value and use binary search to determine
-         * the range of candidate prefix sums in O(log n). Then, using a Wavelet Tree
-         * built over the original indices corresponding to the sorted prefix sums,
-         * we can find the maximum valid index p in O(log n).
-         *
-         * Therefore, the overall time complexity is O(n log n).
-         */
+        * Now that we have computed the prefix sums, we can calculate the sum of any
+        * subarray [i..j] in constant time:
+        *
+        *     sum(i, j) = prefix[j] - prefix[i - 1]
+        *
+        * We need to find all contiguous subarrays [i..j] whose sum is at least k.
+        * This is equivalent to:
+        *
+        *     prefix[j] - prefix[i - 1] >= k 
+        *     <=> prefix[i - 1] <= prefix[j] - k
+        *
+        * In other words, for each index j, we need to find an index p < j such that:
+        *
+        *     prefix[p] <= prefix[j] - k
+        *
+        * Since we want the shortest possible subarray, we should choose the largest
+        * possible index p satisfying this condition.
+        *
+        * We can sort the prefix sums by value and use binary search to determine
+        * the range of candidate prefix sums in O(log n). Then, using a Wavelet Tree
+        * built over the original indices corresponding to the sorted prefix sums,
+        * we can find the maximum valid index p in O(log n).
+        *
+        * Therefore, the overall time complexity is O(n log n).
+        */
 
         // Sort the prefix array by prefix sums ascending
         Array.Sort(prefix, (a, b) => a.Sum.CompareTo(b.Sum));
 
-        // Create the wavelet tree respecting the shape of the indices associated with the prefix sums
-        PrefixPredecessorWaveletTree waveletTree = new(prefix.Select(p => p.Index).ToArray());
+        // Create the wavelet tree respecting the shape of the indicies asociated with the prefix sum
+        PrefixPredecessorWaveletTree waveletTree = new([.. prefix.Select(p => p.Index)]);
 
         int minSize = int.MaxValue;
-
         for (int j = 0; j < prefix.Length; ++j)
         {
-            // prefix[i - 1] <= prefix[j] - k <=> prefix[p] <= prefix[j] - k <=> prefix[p] <= C
+            // prefix[i - 1] <= prefix[j] - k <=> prefix[p] <=  prefix[j] - k <=> prefix[p] <= C
             long c = prefix[j].Sum - k;
 
             // Try to find p, and if there is no valid value skip to next index
             int p = LastIndexHavingPrefixLessThanOrEqual(c);
-
             if (p < 0)
             {
                 continue;
             }
 
-            // Now we know that all the values from the prefix[0].Sum, ..., prefix[p].Sum are respecting the prefix[p] <= prefix[j] - k
-            // But in that interval of indices there can be values that are obtained with items after our current index, so we need to choose the biggest one among those
-            // Query in O(log n)
+            // Now we know that all the values from the prefix[0].Sum, ..., prefix[p].Sum are respecting the  prefix[p] <= prefix[j] - k
+            // But in that interval of indicies can be values that are obtained with items after our curent index, so we need to choose the bigest one among those
+            // Query in (logn)
             if (waveletTree.Query(p, prefix[j].Index) is not PrefixPredecessorWaveletTree.ValueFound result)
             {
                 continue;
             }
 
             // We found a window respecting the constraints
-            int leftWindowIndex = result.Number + 1;
-            int rightWindowIndex = prefix[j].Index;
+            int leftWindowIndex = result.Number + 1, rightWindowIndex = prefix[j].Index;
 
-            // Compute the minimum window size
+            // Compute the min window size
             minSize = Math.Min(rightWindowIndex - leftWindowIndex + 1, minSize);
         }
 
         return minSize == int.MaxValue ? -1 : minSize;
 
         /**
-         * Finds the last index in the sorted array whose value is less than or equal to c.
-         *
-         * Returns -1 if no such element exists.
-         *
-         * Time complexity: O(log n).
-         */
+        * Finds the last index in the sorted array whose value is less than or equal to c.
+        *
+        * Returns -1 if no such element exists.
+        *
+        * Time complexity: O(log n).
+        */
         int LastIndexHavingPrefixLessThanOrEqual(long c)
         {
             int left = 0, right = prefix.Length - 1;
@@ -114,6 +111,7 @@ public class Solution
             return right;
         }
     }
+
 
     private readonly record struct Pair(int Index, long Sum);
 
@@ -150,11 +148,10 @@ public class Solution
         /// Initializes a Wavelet Tree from the given integer values.
         /// </summary>
         /// <param name="array">The input values; duplicate values are allowed.</param>
-        public PrefixPredecessorWaveletTree(int[] array)
+        public PrefixPredecessorWaveletTree(List<int> array)
         {
             int min = int.MaxValue, max = int.MinValue;
-
-            for (int i = 0; i < array.Length; ++i)
+            for (int i = 0; i < array.Count; ++i)
             {
                 min = Math.Min(array[i], min);
                 max = Math.Max(array[i], max);
@@ -165,10 +162,10 @@ public class Solution
 
             return;
 
-            static WaveletTreeNode? BuildNode(int left, int right, int[] array)
+            static WaveletTreeNode? BuildNode(int left, int right, List<int> array)
             {
                 // No elements were routed to this node.
-                if (array.Length == 0)
+                if (array.Count == 0)
                 {
                     return null;
                 }
@@ -189,55 +186,32 @@ public class Solution
 
                 // Split [left, right] at mid: values <= mid go left; the rest go right.
                 // Prefix arrays track left-child counts and minimum values for [0..i].
-                int[] prefixRank = new int[array.Length];
-                int[] prefixMinimums = new int[array.Length];
+                List<int> leftPartition = [], rightParition = [], prefixRank = [], prefixMinimums = [];
 
-                // Calculate the midpoint of the current value interval.
+                // Calculate the midpoint of the current value interval and iterate all the values from the array
                 int mid = left + (int)(((long)right - left) >> 1);
-
-                // First pass: count the elements routed to the left partition.
-                int leftCount = 0;
-
-                for (int i = 0; i < array.Length; ++i)
-                {
-                    if (array[i] <= mid)
-                    {
-                        leftCount++;
-                    }
-                }
-
-                int rightCount = array.Length - leftCount;
-
-                // Allocate partitions using their exact sizes.
-                int[] leftPartition = new int[leftCount];
-                int[] rightPartition = new int[rightCount];
-
-                int leftIndex = 0, rightIndex = 0;
-
-                // Second pass: populate the partitions and build prefix information.
-                for (int i = 0; i < array.Length; ++i)
+                for (int i = 0; i < array.Count; ++i)
                 {
                     bool isInFirstHalf = array[i] <= mid;
 
                     if (i > 0)
                     {
-                        prefixMinimums[i] = Math.Min(array[i], prefixMinimums[i - 1]);
-                        prefixRank[i] = prefixRank[i - 1] + (isInFirstHalf ? 1 : 0);
+                        prefixMinimums.Add(Math.Min(array[i], prefixMinimums[i - 1]));
+                        prefixRank.Add(prefixRank[i - 1] + (isInFirstHalf ? 1 : 0));
                     }
                     else
                     {
-                        prefixMinimums[i] = array[i];
-                        prefixRank[i] = isInFirstHalf ? 1 : 0;
+                        prefixMinimums.Add(array[i]);
+                        prefixRank.Add(isInFirstHalf ? 1 : 0);
                     }
 
                     if (isInFirstHalf)
                     {
-                        leftPartition[leftIndex++] = array[i];
+                        leftPartition.Add(array[i]);
+                        continue;
                     }
-                    else
-                    {
-                        rightPartition[rightIndex++] = array[i];
-                    }
+
+                    rightParition.Add(array[i]);
                 }
 
                 return new WaveletTreeNode
@@ -245,7 +219,7 @@ public class Solution
                     Left = left,
                     Right = right,
                     LeftNode = BuildNode(left, mid, leftPartition),
-                    RightNode = BuildNode(mid + 1, right, rightPartition),
+                    RightNode = BuildNode(mid + 1, right, rightParition),
                     PrefixMinimums = prefixMinimums,
                     PrefixRank = prefixRank,
                 };
@@ -268,9 +242,9 @@ public class Solution
             return node is null ? new NoValueFound() : new ValueFound(node.Left);
 
             /*
-             * Helper function used to recursively query the tree.
-             * In query we also try to report to interval of indices [0, maxRightIndex] having maxRightIndex + 1 elements.
-             */
+            * Helper function used to recursively query the tree.
+            * In query we also try to report to interval of indicies [0, maxRightIndex] having maxRightIndex + 1 elements
+            */
             WaveletTreeNode? Query(WaveletTreeNode? node, int maxRightIndex)
             {
                 // No valid prefix positions or no node to search.
@@ -287,10 +261,9 @@ public class Solution
                 }
 
                 // Split the current value interval into: [left, mid] for the left child and [mid + 1, right] for the right child.
-                int left = node.Left, right = node.Right;
-                int mid = left + (int)(((long)right - left) >> 1);
+                int left = node.Left, right = node.Right, mid = left + (int)(((long)right - left) >> 1);
 
-                // Count how many elements from the current prefix [0..maxRightIndex] have been routed to the left child.
+                // Count how many elements from the current prefix [0..maxRightIndex] have been routed to the left child([0,maxRightIndex] contains maxRightIndex + 1 elements)
                 // Count all remaining elements from the prefix that have been routed to the right child.
                 int currentlyInFirstHalfFromPrefix = node.PrefixRank[maxRightIndex];
                 int remainingInSecondHalfFromPrefix = maxRightIndex + 1 - currentlyInFirstHalfFromPrefix;
@@ -309,7 +282,7 @@ public class Solution
                     }
                 }
 
-                // If no valid candidate was found in the right child, continue searching the left child using its corresponding prefix.
+                // If no valid candidate was found in the right child, Continue searching the left child using its corresponding prefix.
                 return Query(node.LeftNode, currentlyInFirstHalfFromPrefix - 1);
             }
         }
@@ -334,12 +307,12 @@ public class Solution
             /// <summary>
             /// Stores the minimum value within each prefix [0..i] of the sequence represented by this node.
             /// </summary>
-            public required int[] PrefixMinimums { get; init; }
+            public required List<int> PrefixMinimums { get; init; }
 
             /// <summary>
             /// Stores the number of elements routed to the left child within each prefix [0..i] of the current node's sequence.
             /// </summary>
-            public required int[] PrefixRank { get; init; }
+            public required List<int> PrefixRank { get; init; }
 
             /// <summary>
             /// Child representing values in [Left, mid].
