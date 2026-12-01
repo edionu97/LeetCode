@@ -189,16 +189,32 @@ public class Solution
 
                 // Split [left, right] at mid: values <= mid go left; the rest go right.
                 // Prefix arrays track left-child counts and minimum values for [0..i].
-                int[] leftPartition = new int[array.Length];
-                int[] rightPartition = new int[array.Length];
                 int[] prefixRank = new int[array.Length];
                 int[] prefixMinimums = new int[array.Length];
 
-                int leftCount = 0, rightCount = 0;
-
-                // Calculate the midpoint of the current value interval and iterate all the values from the array
+                // Calculate the midpoint of the current value interval.
                 int mid = left + (int)(((long)right - left) >> 1);
 
+                // First pass: count the elements routed to the left partition.
+                int leftCount = 0;
+
+                for (int i = 0; i < array.Length; ++i)
+                {
+                    if (array[i] <= mid)
+                    {
+                        leftCount++;
+                    }
+                }
+
+                int rightCount = array.Length - leftCount;
+
+                // Allocate partitions using their exact sizes.
+                int[] leftPartition = new int[leftCount];
+                int[] rightPartition = new int[rightCount];
+
+                int leftIndex = 0, rightIndex = 0;
+
+                // Second pass: populate the partitions and build prefix information.
                 for (int i = 0; i < array.Length; ++i)
                 {
                     bool isInFirstHalf = array[i] <= mid;
@@ -216,17 +232,13 @@ public class Solution
 
                     if (isInFirstHalf)
                     {
-                        leftPartition[leftCount++] = array[i];
+                        leftPartition[leftIndex++] = array[i];
                     }
                     else
                     {
-                        rightPartition[rightCount++] = array[i];
+                        rightPartition[rightIndex++] = array[i];
                     }
                 }
-
-                // Resize the partitions to their exact sizes.
-                Array.Resize(ref leftPartition, leftCount);
-                Array.Resize(ref rightPartition, rightCount);
 
                 return new WaveletTreeNode
                 {
