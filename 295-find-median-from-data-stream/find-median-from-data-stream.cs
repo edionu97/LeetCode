@@ -1,15 +1,28 @@
 
+/// <summary>
+/// Maintains the median of a stream of integers using a Sparse Segment Tree
+/// over the fixed value domain [-100000, 100000].
+///
+/// Each node stores the number of elements within its interval and the indices
+/// of its left and right children. Nodes are allocated dynamically in arrays,
+/// avoiding individual object allocations.
+///
+/// Supports adding elements and retrieving the current median without storing
+/// the individual elements of the stream.
+///
+/// AddNum and FindMedian both take O(log U) time, where U is the size of the
+/// value domain. Memory usage is O(U) in the worst case, independent of the
+/// number of elements added.
+/// </summary>
 public sealed class MedianFinder
 {
-    private const int MinValue = -100000;
-    private const int MaxValue = 100000;
+    private int root = -1;
 
-    private long[] itemCounts = new long[16];
+    private int[] itemCounts = new int[16];
     private int[] left = new int[16];
     private int[] right = new int[16];
 
-    // Index 0 is the root. Index -1 means that a child does not exist.
-    private int nodeCount = 1;
+    private int nodeCount;
 
     public MedianFinder()
     {
@@ -19,95 +32,98 @@ public sealed class MedianFinder
 
     public void AddNum(int num)
     {
-        int node = 0;
-        int min = MinValue;
-        int max = MaxValue;
+        this.root = IncrementNumCount(this.root, num, -100000, 100000);
 
-        while (true)
+        return;
+
+        int IncrementNumCount(int node, int num, int min, int max)
         {
-            itemCounts[node]++;
+            // Build the node since we do not have it yet
+            if (node == -1)
+            {
+                node = CreateNode();
+            }
 
+            // Increment number of items from [min, max] since num is between min and max
+            ++itemCounts[node];
+
+            // Leaf
             if (min == max)
-                return;
+            {
+                return node;
+            }
 
             int mid = min + (int)(((long)max - min) >> 1);
 
+            // Distribute num either in left or right subtree
             if (num <= mid)
             {
-                if (left[node] == -1)
-                {
-                    int child = CreateNode();
-                    left[node] = child;
-                }
-
-                node = left[node];
-                max = mid;
+                int child = IncrementNumCount(left[node], num, min, mid);
+                left[node] = child;
             }
             else
             {
-                if (right[node] == -1)
-                {
-                    int child = CreateNode();
-                    right[node] = child;
-                }
-
-                node = right[node];
-                min = mid + 1;
+                int child = IncrementNumCount(right[node], num, mid + 1, max);
+                right[node] = child;
             }
+
+            return node;
         }
     }
 
     public double FindMedian()
     {
-        long count = itemCounts[0];
-
-        if (count == 0)
-            throw new InvalidOperationException("No elements have been added.");
-
-        long upperRank = count / 2;
-
-        int upper = FindNumberAfterElementCount(upperRank);
-
-        if ((count & 1) != 0)
-            return upper;
-
-        int lower = FindNumberAfterElementCount(upperRank - 1);
-
-        return ((long)lower + upper) / 2.0;
-    }
-
-    private int FindNumberAfterElementCount(long count)
-    {
-        // Convert zero-based rank to one-based index.
-        long index = count + 1;
-
-        int node = 0;
-        int min = MinValue;
-        int max = MaxValue;
-
-        while (min != max)
+        if (this.root == -1)
         {
-            int mid = min + (int)(((long)max - min) >> 1);
-
-            int leftChild = left[node];
-            long leftCount = leftChild == -1
-                ? 0
-                : itemCounts[leftChild];
-
-            if (index <= leftCount)
-            {
-                node = leftChild;
-                max = mid;
-            }
-            else
-            {
-                index -= leftCount;
-                node = right[node];
-                min = mid + 1;
-            }
+            throw new InvalidOperationException("No elements have been added.");
         }
 
-        return min;
+        double value2 = FindNumberAfterElementCount(itemCounts[root] >> 1, this.root);
+
+        // Handle the even case in which we have two medians
+        if (itemCounts[root] % 2 == 0)
+        {
+            double value1 = FindNumberAfterElementCount((itemCounts[root] >> 1) - 1, this.root);
+            return (value1 + value2) / 2;
+        }
+
+        return value2;
+
+        /// <summary>
+        /// Finds the element that has exactly <paramref name="count"/> elements preceding it
+        /// in the sorted sequence.
+        /// </summary>
+        /// <param name="count">
+        /// The number of elements that must precede the element being searched for (zero-based).
+        /// </param>
+        /// <returns>The element at the specified position in sorted order.</returns>
+        int FindNumberAfterElementCount(int count, int node)
+        {
+            // A element has count items in front => its index is count + 1 (starting from 1)
+            return FindItemByIndex(count + 1, node, -100000, 100000);
+
+            int FindItemByIndex(int index, int node, int min, int max)
+            {
+                // Stop at leaf level
+                if (min == max)
+                {
+                    return min;
+                }
+
+                int mid = min + (int)(((long)max - min) >> 1);
+
+                // Check if in left side we have enough elements to satisfy the condition
+                int leftChild = left[node];
+                int leftCount = leftChild == -1 ? 0 : itemCounts[leftChild];
+
+                if (index <= leftCount)
+                {
+                    return FindItemByIndex(index, leftChild, min, mid);
+                }
+
+                return FindItemByIndex(index - leftCount, right[node], mid + 1, max);
+            }
+        }
     }
 
     private int CreateNode()
