@@ -110,27 +110,30 @@ internal sealed class PrefixCountLessThanWaveletTree
             // Split the domain into [domainMin, mid - 1] and [mid, domainMax] and round mid up when the range length is odd.
             int mid = domainMin + (int)(((long)domainMax - domainMin + 1) >> 1);
 
-            BitSet partionSet = CreatePartionBitSet(mid, nums, count);
+            // Build the routing bitset and partition the input in a single pass.
+            BitSetBuilder setBuilder = BitSetBuilder.Initialize(count);
 
-            int leftSize = partionSet.CountSetBitsTo(count - 1);
-            int[] left = ArrayPool<int>.Shared.Rent(leftSize);
+            int[] left = ArrayPool<int>.Shared.Rent(count);
+            int[] right = ArrayPool<int>.Shared.Rent(count);
 
-            int rightSize = count - leftSize;
-            int[] right = ArrayPool<int>.Shared.Rent(rightSize);
+            int leftSize = 0;
+            int rightSize = 0;
 
-            // Partition the array in two sides, smaller in left and greater or equal in right
             try
             {
-                for (int i = 0, leftIdx = 0, rightIndex = 0; i < count; ++i)
+                for (int i = 0; i < count; ++i)
                 {
                     if (nums[i] >= mid)
                     {
-                        right[rightIndex++] = nums[i];
+                        right[rightSize++] = nums[i];
                         continue;
                     }
 
-                    left[leftIdx++] = nums[i];
+                    setBuilder.Set(i);
+                    left[leftSize++] = nums[i];
                 }
+
+                BitSet partitionSet = setBuilder.BuildAndReset();
 
                 // Create index for current node
                 int currentNodeIndex = BuildNewNode();
@@ -145,7 +148,7 @@ internal sealed class PrefixCountLessThanWaveletTree
                     RightChild = rightNodeIndex,
                     DomainMin = domainMin,
                     DomainMax = domainMax,
-                    LeftRoutingBits = partionSet
+                    LeftRoutingBits = partitionSet
                 };
 
                 return currentNodeIndex;
