@@ -274,9 +274,9 @@ internal sealed class BitSetStorage
     private int prefixCountsCount;
 
     internal bool GetBit(int chunkIndex, int bitOffset)
-    {
-        return (chunks[chunkIndex] & (1UL << bitOffset)) != 0;
-    }
+{
+    return (chunks[chunkIndex] & (1UL << bitOffset)) != 0;
+}
 
     internal BitSetBuilder.BitSet Append(
         ulong[] source,
