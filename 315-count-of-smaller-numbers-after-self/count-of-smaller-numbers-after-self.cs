@@ -15,7 +15,7 @@ public class Solution
 
         for (int i = 0; i < reversed.Length; ++i)
         {
-            result[nums.Length - 1 - i] = waveletTree.Query(i, reversed[i]);
+           result[nums.Length - 1 - i] = waveletTree.Query(i, nums[nums.Length - 1 - i]);
         }
 
         return result;
@@ -59,14 +59,13 @@ internal sealed class PrefixCountLessThanWaveletTree
 
     private int nodeCount = 0;
 
-    /// <summary>
-    /// Initializes a memory-optimized Wavelet Tree from the specified array.
-    /// Determines the value domain from the input elements and recursively builds
-    /// the tree using stable partitioning and compact bitvectors.
-    /// </summary>
-    /// <param name="array">The input array used to construct the Wavelet Tree.</param>
     public PrefixCountLessThanWaveletTree(int[] array)
     {
+        if (array.Length == 0)
+        {
+            return;
+        }
+
         int min = int.MaxValue, max = int.MinValue;
 
         foreach (int value in array)
@@ -75,16 +74,29 @@ internal sealed class PrefixCountLessThanWaveletTree
             max = Math.Max(value, max);
         }
 
-        rootIdx = BuildWaveletTree(min, max, array, array.Length);
+        int[] buffer = ArrayPool<int>.Shared.Rent(array.Length);
 
-        return;
+        try
+        {
+            rootIdx = BuildWaveletTree(min, max, array, buffer, 0, array.Length);
+        }
+        finally
+        {
+            ArrayPool<int>.Shared.Return(buffer);
+        }
 
         /**
-         * Builds the wavelet tree recursively, returning the index of the root node.
-         */
-        int BuildWaveletTree(int domainMin, int domainMax, int[] nums, int count)
+        * Builds the wavelet tree recursively using two reusable buffers.
+        * The source and destination buffers alternate at each tree level.
+        */
+        int BuildWaveletTree(
+            int domainMin,
+            int domainMax,
+            int[] source,
+            int[] destination,
+            int start,
+            int count)
         {
-            // Empty array case, or incorect interval
             if (count == 0 || domainMin > domainMax)
             {
                 return -1;
@@ -101,93 +113,89 @@ internal sealed class PrefixCountLessThanWaveletTree
                     DomainMax = domainMin,
                     LeftChild = -1,
                     RightChild = -1,
-                    LeftRoutingBits = default,
+                    LeftRoutingBits = default
                 };
 
                 return index;
             }
 
-            // Split the domain into [domainMin, mid - 1] and [mid, domainMax] and round mid up when the range length is odd.
+            // Split the domain into [domainMin, mid - 1] and [mid, domainMax].
             int mid = domainMin + (int)(((long)domainMax - domainMin + 1) >> 1);
 
-            // Build the routing bitset and partition the input in a single pass.
+            // Count the elements routed to the left partition.
+            int leftSize = 0;
+
+            for (int i = start, end = start + count; i < end; ++i)
+            {
+                if (source[i] < mid)
+                {
+                    ++leftSize;
+                }
+            }
+
+            int rightSize = count - leftSize;
+
             BitSetBuilder setBuilder = BitSetBuilder.Initialize(count);
 
-            int[] left = ArrayPool<int>.Shared.Rent(count);
-            int[] right = ArrayPool<int>.Shared.Rent(count);
-
-            int leftSize = 0;
-            int rightSize = 0;
-
-            try
+            // Stable partition and routing bitset construction.
+            for (int i = start, leftIdx = start, rightIdx = start + leftSize;
+                i < start + count;
+                ++i)
             {
-                for (int i = 0; i < count; ++i)
-                {
-                    if (nums[i] >= mid)
-                    {
-                        right[rightSize++] = nums[i];
-                        continue;
-                    }
+                int value = source[i];
 
-                    setBuilder.Set(i);
-                    left[leftSize++] = nums[i];
+                if (value >= mid)
+                {
+                    destination[rightIdx++] = value;
+                    continue;
                 }
 
-                BitSet partitionSet = setBuilder.BuildAndReset();
-
-                // Create index for current node
-                int currentNodeIndex = BuildNewNode();
-
-                // Create index for left and right nodes
-                int leftNodeIndex = BuildWaveletTree(domainMin, mid - 1, left, leftSize);
-                int rightNodeIndex = BuildWaveletTree(mid, domainMax, right, rightSize);
-
-                nodes[currentNodeIndex] = new WaveletTreeNode
-                {
-                    LeftChild = leftNodeIndex,
-                    RightChild = rightNodeIndex,
-                    DomainMin = domainMin,
-                    DomainMax = domainMax,
-                    LeftRoutingBits = partitionSet
-                };
-
-                return currentNodeIndex;
+                setBuilder.Set(i - start);
+                destination[leftIdx++] = value;
             }
-            finally
+
+            BitSet partitionSet = setBuilder.BuildAndReset();
+
+            // Create index for current node.
+            int currentNodeIndex = BuildNewNode();
+
+            // Recursively build children, alternating source and destination buffers.
+            int leftNodeIndex = BuildWaveletTree(
+                domainMin,
+                mid - 1,
+                destination,
+                source,
+                start,
+                leftSize);
+
+            int rightNodeIndex = BuildWaveletTree(
+                mid,
+                domainMax,
+                destination,
+                source,
+                start + leftSize,
+                rightSize);
+
+            nodes[currentNodeIndex] = new WaveletTreeNode
             {
-                ArrayPool<int>.Shared.Return(left);
-                ArrayPool<int>.Shared.Return(right);
-            }
+                LeftChild = leftNodeIndex,
+                RightChild = rightNodeIndex,
+                DomainMin = domainMin,
+                DomainMax = domainMax,
+                LeftRoutingBits = partitionSet
+            };
 
-            /**
-             * Create a bitset with the following rule set[i] = 1 if nums[i] < mid, or 0 otherwise
-             */
-            static BitSet CreatePartionBitSet(int mid, int[] nums, int count)
+            return currentNodeIndex;
+        }
+
+        int BuildNewNode()
+        {
+            if (nodeCount >= nodes.Length)
             {
-                BitSetBuilder setBuilder = BitSetBuilder.Initialize(count);
-
-                for (int i = 0; i < count; ++i)
-                {
-                    if (nums[i] >= mid)
-                    {
-                        continue;
-                    }
-
-                    setBuilder.Set(i);
-                }
-
-                return setBuilder.BuildAndReset();
+                Array.Resize(ref nodes, 1 + 2 * nodes.Length);
             }
 
-            int BuildNewNode()
-            {
-                if (nodeCount >= nodes.Length)
-                {
-                    Array.Resize(ref nodes, 1 + 2 * nodes.Length);
-                }
-
-                return nodeCount++;
-            }
+            return nodeCount++;
         }
     }
 
