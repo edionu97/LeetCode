@@ -226,6 +226,18 @@ internal sealed class PrefixCountLessThanWaveletTree
 
             ref WaveletTreeNode node = ref nodes[nodeIdx];
 
+            // All values in this node are >= x.
+            if (x <= node.DomainMin)
+            {
+                return 0;
+            }
+
+            // All values in this node are < x.
+            if (x > node.DomainMax)
+            {
+                return p + 1;
+            }
+
             // At a leaf, count all prefix elements if its value satisfies the constraint (p + 1 accounts for duplicates)
             if (node.IsLeaf)
             {
