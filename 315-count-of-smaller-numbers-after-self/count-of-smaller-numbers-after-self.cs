@@ -6,17 +6,19 @@ public class Solution
 {
     public IList<int> CountSmaller(int[] nums) 
     {
-        Array.Reverse(nums);
+        int[] reversed = [.. nums];
+        Array.Reverse(reversed);
 
-        PrefixCountLessThanWaveletTree waveletTree = new(nums);
+        PrefixCountLessThanWaveletTree waveletTree = new(reversed);
 
-        Stack<int> stack = [];
-        for(int i = 0; i < nums.Length; ++i)
+        int[] result = new int[nums.Length];
+
+        for (int i = 0; i < reversed.Length; ++i)
         {
-            stack.Push(waveletTree.Query(i, nums[i]));
+            result[nums.Length - 1 - i] = waveletTree.Query(i, reversed[i]);
         }
 
-        return [.. stack];
+        return result;
     }
 }
 
