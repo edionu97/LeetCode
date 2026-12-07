@@ -8,7 +8,9 @@ public class Solution
         Dictionary<int, int> compressedCoordinates = [];
 
         // Sort the array and assign a unique compressed coordinate to each distinct value.
-        int[] buffer = [.. nums.OrderBy(x => x)];
+        int[] buffer = (int[])nums.Clone();
+        Array.Sort(buffer);
+        
         for (int i = 0; i < buffer.Length; ++i)
         {
             ref int value = ref CollectionsMarshal.GetValueRefOrAddDefault(compressedCoordinates, buffer[i], out bool isSet);
