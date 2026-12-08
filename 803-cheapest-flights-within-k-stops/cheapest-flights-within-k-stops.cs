@@ -56,11 +56,6 @@ public class Solution
                     continue;
                 }
 
-                if(visited[to, stops + 1])
-                {
-                    continue;
-                }
-
                 dp[to][stops + 1] = dp[from][stops] + cost;
                 queue.Enqueue(new State(to, stops + 1));
             }
