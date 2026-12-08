@@ -24,19 +24,17 @@ public class Solution
         Queue<State> queue = new([new State(src, 0)]);
 
         // Track processed states to avoid expanding the same (node, flights used) state multiple times.
-        HashSet<State> visited = [];
+        bool[,] visited = new bool[n, k + 2];
         while (queue.Count > 0)
         {
-            State state = queue.Dequeue();
+            var (from, stops) = queue.Dequeue();
 
             // Skip states that have already been processed.
-            if (visited.Contains(state))
+            if (visited[from, stops])
             {
                 continue;
             }
-            visited.Add(state);
-
-            var (from, stops) = state;
+            visited[from, stops] = true;
 
             // Skip nodes with no outgoing flights.
             if (graph[from] is null)
@@ -52,9 +50,13 @@ public class Solution
                     continue;
                 }
 
-                // Relax the transition by updating the minimum cost to reach the destination
-                // using exactly one more flight.
-                dp[to][stops + 1] = Math.Min(dp[from][stops] + cost, dp[to][stops + 1]);
+                // Relax the transition by updating the minimum cost to reach the destination using exactly one more flight.
+                if(dp[from][stops] + cost >= dp[to][stops + 1])
+                {
+                    continue;
+                }
+
+                dp[to][stops + 1] = dp[from][stops] + cost;
                 queue.Enqueue(new State(to, stops + 1));
             }
         }
