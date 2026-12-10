@@ -1,70 +1,94 @@
+
 using System.Runtime.InteropServices;
 
-public class Solution 
+public class Solution
 {
+    /// <summary>
+    /// Computes the skyline formed by a collection of buildings using a Sweep Line algorithm.
+    /// Processes buildings in ascending order of their X coordinates, maintaining a max heap
+    /// to efficiently determine the tallest active building. Expired buildings are removed
+    /// lazily when they reach the top of the heap.
+    ///
+    /// Time Complexity: O(n log n), where n is the number of buildings.
+    /// Space Complexity: O(n), for the coordinate set, event dictionaries, heap and auxiliary arrays.
+    /// </summary>
     public IList<IList<int>> GetSkyline(int[][] buildings)
     {
-        // For each building create two arrays storing when that building appears (at what coordinate) and when is that building not relevant
-        Dictionary<int, List<int>> appear = [], disappear = [];
+        // Store building indexes by their starting and ending coordinates.
+        Dictionary<int, List<int>> appear = [];
+        Dictionary<int, List<int>> disappear = [];
+
+        // SortedSet keeps all unique X coordinates in ascending order.
+        SortedSet<int> xses = [];
 
         for (int i = 0; i < buildings.Length; ++i)
         {
             int left = buildings[i][0];
             int right = buildings[i][1];
 
+            xses.Add(left);
+            xses.Add(right);
+
             ref List<int>? appearList = ref CollectionsMarshal.GetValueRefOrAddDefault(appear, left, out _);
-            ref List<int>? dissapearList = ref CollectionsMarshal.GetValueRefOrAddDefault(disappear, right, out _);
+
+            ref List<int>? disappearList = ref CollectionsMarshal.GetValueRefOrAddDefault(disappear, right, out _);
 
             (appearList ??= []).Add(i);
-            (dissapearList ??= []).Add(i);
+            (disappearList ??= []).Add(i);
         }
 
-        // Get the keys in ordered set
-        int[] xses = [.. appear.Keys.Concat(disappear.Keys).Distinct().Order()];
+        // Max heap storing building indexes, prioritized by height.
+        // Negative heights turn the min-heap into a max-heap.
+        PriorityQueue<int, int> maxHeap = new(buildings.Length);
 
-        // Create a max heap to store the tallest visible building
-        PriorityQueue<int, int> maxHeap = new();
+        // Tracks buildings that have ended.
+        // A building is removed from the heap lazily when it reaches the top.
+        bool[] disappearedBuildings = new bool[buildings.Length];
 
-        // Track the buildings which are dissapeared/not visible
-        HashSet<int> disappearedBuildings = [];
-
-        // Iterate all the intervals in the ox axe
-        int? currentMax = null;
-
+        int currentMax = 0;
         IList<IList<int>> result = [];
+
+        // Sweep the X axis from left to right.
         foreach (int currentX in xses)
         {
-            // When we are in one interval, mark all the buildings that will expire to that interval
-            ref List<int>? dissapearing = ref CollectionsMarshal.GetValueRefOrAddDefault(disappear, currentX, out _);
-            foreach (int buildingIdx in dissapearing ?? [])
+            // Mark buildings ending at the current coordinate as inactive.
+            // Buildings are represented by half-open intervals [left, right).
+            if (disappear.TryGetValue(currentX, out List<int>? disappearing))
             {
-                disappearedBuildings.Add(buildingIdx);
+                foreach (int buildingIdx in disappearing)
+                {
+                    disappearedBuildings[buildingIdx] = true;
+                }
             }
 
-            // Add in max heap all the items that become visible at curent currentX
-            ref List<int>? appearing = ref CollectionsMarshal.GetValueRefOrAddDefault(appear, currentX, out _);
-            foreach (int buildingIdx in appearing ?? [])
+            // Add buildings starting at the current coordinate.
+            if (appear.TryGetValue(currentX, out List<int>? appearing))
             {
-                maxHeap.Enqueue(buildingIdx, -buildings[buildingIdx][2]);
+                foreach (int buildingIdx in appearing)
+                {
+                    maxHeap.Enqueue(buildingIdx, -buildings[buildingIdx][2]);
+                }
             }
 
-            // Perform lazy deletion of the items that are no longer visibile on the sweep line
-            while (maxHeap.Count > 0 && disappearedBuildings.Contains(maxHeap.Peek()))
+            // Lazy deletion: remove expired buildings only when they reach the heap top.
+            while (maxHeap.Count > 0 && disappearedBuildings[maxHeap.Peek()])
             {
                 maxHeap.Dequeue();
             }
 
-            // Compute the maximum height of the builiding up untill now
+            // The heap top represents the tallest currently active building.
             int height = 0;
             maxHeap.TryPeek(out _, out height);
             height = -height;
 
-            if(height == currentMax)
+            // Add a skyline point only when the maximum height changes.
+            if (height == currentMax)
             {
                 continue;
             }
 
-            result.Add([currentX, (int)(currentMax = height)]);
+            currentMax = height;
+            result.Add([currentX, height]);
         }
 
         return result;
