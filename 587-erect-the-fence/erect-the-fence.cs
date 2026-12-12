@@ -17,50 +17,80 @@ public class Solution
                 return;
             }
 
-            int[] pivot = input[0];
+            points = input;
 
-            for (int i = 1; i < input.Length; ++i)
-            {
-                if (CompareLexicographically(input[i], pivot) < 0)
-                {
-                    pivot = input[i];
-                }
-            }
-
-            HashSet<(int X, int Y)> seen = [];
-            int[][] unique = new int[input.Length][];
-            int count = 0;
-
-            for (int i = 0; i < input.Length; ++i)
-            {
-                int[] point = input[i];
-
-                if (seen.Add((point[0], point[1])))
-                {
-                    unique[count++] = point;
-                }
-            }
-
-            if (count != unique.Length)
-            {
-                Array.Resize(ref unique, count);
-            }
-
-            points = unique;
+            int[] a = GetPivot();
 
             Array.Sort(points, (b, c) =>
             {
-                long crossProduct = CrossProduct(pivot, b, c);
+                long crossProduct = CrossProduct(a, b, c);
 
-                if (crossProduct > 0) return -1;
-                if (crossProduct < 0) return 1;
+                if (crossProduct > 0) 
+                {
+                    return -1;
+                }
 
-                return GetSquaredDistance(pivot, b)
-                    .CompareTo(GetSquaredDistance(pivot, c));
+                if (crossProduct < 0) 
+                {
+                    return 1;
+                }
+
+                long ab = GetSquaredDistance(a, b);
+                long ac = GetSquaredDistance(a, c);
+
+                return ab.CompareTo(ac);
             });
+
+            return;
+
+            int[] GetPivot()
+            {
+                int[] pivot = input[0];
+
+                for (int i = 1; i < input.Length; ++i)
+                {
+                    if (CompareLexicographically(input[i], pivot) < 0)
+                    {
+                        pivot = input[i];
+                    }
+                }
+
+                return pivot;
+            }
+        }
+
+        public int[][] GetHullPoints()
+        {
+            if (points.Length <= 2)
+            {
+                return points;
+            }
 
             ReverseCollinearPointsOnFinalEdge();
 
+            int[][] hull = new int[points.Length][];
+            int count = 0;
+
+            hull[count++] = points[0];
+            hull[count++] = points[1];
+
+            for (int i = 2; i < points.Length; ++i)
+            {
+                while (count > 1 && CrossProduct(hull[count - 2], hull[count - 1], points[i]) < 0)
+                {
+                    --count;
+                }
+
+                hull[count++] = points[i];
+            }
+
+            if (count != hull.Length)
+            {
+                Array.Resize(ref hull, count);
+            }
+
+            return hull;
+            
             void ReverseCollinearPointsOnFinalEdge()
             {
                 if (points.Length <= 2)
@@ -76,39 +106,7 @@ public class Solution
                 }
 
                 Array.Reverse(points, i + 1, points.Length - i - 1);
-            }
-        }
-
-        public int[][] GetHullPoints()
-        {
-            if (points.Length <= 2)
-            {
-                return points;
-            }
-
-            int[][] hull = new int[points.Length][];
-            int count = 0;
-
-            hull[count++] = points[0];
-            hull[count++] = points[1];
-
-            for (int i = 2; i < points.Length; ++i)
-            {
-                while (count > 1 &&
-                    CrossProduct(hull[count - 2], hull[count - 1], points[i]) < 0)
-                {
-                    --count;
-                }
-
-                hull[count++] = points[i];
-            }
-
-            if (count != hull.Length)
-            {
-                Array.Resize(ref hull, count);
-            }
-
-            return hull;
+            }    
         }
 
         private static int CompareLexicographically(int[] a, int[] b)
