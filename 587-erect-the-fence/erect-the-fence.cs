@@ -1,219 +1,137 @@
-public class Solution 
+public class Solution
 {
     public int[][] OuterTrees(int[][] trees)
     {
-        GrahamScan scan = new([.. trees.Select(x => (Point)x)]);
-
-        IReadOnlyCollection<Point> hull = scan.GetHullPoints();
-
-        return [.. hull.Select(x => (int[])x)];
+        return new GrahamScan(trees).GetHullPoints();
     }
 }
 
-/// <summary>
-/// Constructs a convex hull using the Graham Scan algorithm.
-/// </summary>
 internal sealed class GrahamScan
 {
-    /// <summary>
-    /// Stores the distinct input points sorted by polar angle relative to the pivot.
-    /// </summary>
-    private readonly Point[] points = [];
+    private readonly int[][] points;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GrahamScan"/> class.
-    /// </summary>
-    /// <param name="points">The points to use for constructing the convex hull.</param>
-    public GrahamScan(IReadOnlyList<Point> points)
+    public GrahamScan(int[][] input)
     {
-        if (points.Count <= 0)
+        if (input.Length == 0)
         {
+            points = [];
             return;
         }
 
-        // Select the leftmost point, breaking ties by the lowest Y coordinate.
-        Point a = points[0];
-        for (int i = 1; i < points.Count; ++i)
+        int[] pivot = input[0];
+
+        for (int i = 1; i < input.Length; ++i)
         {
-            if (a > points[i])
+            if (CompareLexicographically(input[i], pivot) < 0)
             {
-                a = points[i];
+                pivot = input[i];
             }
         }
 
-        /// <summary>
-        /// Compares points by their polar angle relative to the pivot,
-        /// using squared distance as a tie-breaker for collinear points.
-        /// </summary>
-        Comparer<Point> polarAngleComparer = Comparer<Point>.Create((Point b, Point c) =>
+        HashSet<(int X, int Y)> seen = [];
+        int[][] unique = new int[input.Length][];
+        int count = 0;
+
+        for (int i = 0; i < input.Length; ++i)
         {
-            // Determine the relative orientation of vectors AB and AC.
-            long crossProduct = Point.CrossProduct(a, b, c);
+            int[] point = input[i];
 
-            // B has a smaller polar angle than C.
-            if (crossProduct > 0)
+            if (seen.Add((point[0], point[1])))
             {
-                return -1;
+                unique[count++] = point;
             }
+        }
 
-            // B has a greater polar angle than C.
-            if (crossProduct < 0)
-            {
-                return 1;
-            }
+        if (count != unique.Length)
+        {
+            Array.Resize(ref unique, count);
+        }
 
-            // Collinear points: sort by increasing distance from the pivot.
-            long ab = Point.GetSquaredDistance(a, b);
-            long ac = Point.GetSquaredDistance(a, c);
+        points = unique;
 
-            return ab.CompareTo(ac);
+        Array.Sort(points, (b, c) =>
+        {
+            long crossProduct = CrossProduct(pivot, b, c);
+
+            if (crossProduct > 0) return -1;
+            if (crossProduct < 0) return 1;
+
+            return GetSquaredDistance(pivot, b)
+                .CompareTo(GetSquaredDistance(pivot, c));
         });
 
-        this.points = [.. points.Distinct().OrderBy(x => x, polarAngleComparer)];
+        ReverseCollinearPointsOnFinalEdge();
+
+        void ReverseCollinearPointsOnFinalEdge()
+        {
+            if (points.Length <= 2)
+            {
+                return;
+            }
+
+            int i = points.Length - 2;
+
+            while (i > 0 && CrossProduct(points[0], points[i], points[i + 1]) == 0)
+            {
+                --i;
+            }
+
+            Array.Reverse(points, i + 1, points.Length - i - 1);
+        }
     }
 
-    /// <summary>
-    /// Gets the points forming the convex hull according to the specified mode.
-    /// </summary>
-    /// <param name="hullType">Specifies which points should be included in the convex hull.</param>
-    /// <returns>A collection of points belonging to the convex hull.</returns>
-    public IReadOnlyCollection<Point> GetHullPoints()
+    public int[][] GetHullPoints()
     {
-        // When we have 0, 1, 2 distinct points => that is the answer
         if (points.Length <= 2)
         {
             return points;
         }
 
-        // Since we allow coliniar points, we need to ensure that on final hull edge we travese them in desc order
-        ReverseCollinearPointsOnFinalEdge();
+        int[][] hull = new int[points.Length][];
+        int count = 0;
 
-        // Store the hull points
-        List<Point> hullPoints = [points[0], points[1]];
+        hull[count++] = points[0];
+        hull[count++] = points[1];
 
-        // Iterate the points ordered by polar angle
         for (int i = 2; i < points.Length; ++i)
         {
-            // Remove the last hull point while the turn violates the selected hull mode.
-            while (hullPoints.Count > 1 && Point.CrossProduct(hullPoints[^2], hullPoints[^1], points[i]) < 0)
+            while (count > 1 &&
+                   CrossProduct(hull[count - 2], hull[count - 1], points[i]) < 0)
             {
-                hullPoints.RemoveAt(hullPoints.Count - 1);
+                --count;
             }
 
-            hullPoints.Add(points[i]);
+            hull[count++] = points[i];
         }
 
-        return hullPoints;
-
-        /// <summary>
-        /// Reverses the final group of collinear points to preserve all boundary points.
-        /// </summary>
-        void ReverseCollinearPointsOnFinalEdge()
+        if (count != hull.Length)
         {
-            int i = points.Length - 2;
-
-            while (i > 0 && Point.CrossProduct(points[0], points[i], points[i + 1]) == 0)
-            {
-                --i;
-            }
-
-            Array.Reverse(points, i + 1, points.Length - (i + 1));
-        }
-    }
-}
-
-/// <summary>
-/// Represents a point in a two-dimensional integer coordinate system.
-/// </summary>
-/// <param name="X">The horizontal coordinate.</param>
-/// <param name="Y">The vertical coordinate.</param>
-internal readonly record struct Point(int X, int Y)
-{
-    /// <summary>
-    /// Determines whether the first point precedes the second point
-    /// in lexicographical order, comparing X coordinates first and Y coordinates second.
-    /// </summary>
-    public static bool operator <(Point a, Point b)
-    {
-        if (a.X < b.X)
-        {
-            return true;
+            Array.Resize(ref hull, count);
         }
 
-        if (a.X == b.X && a.Y < b.Y)
-        {
-            return true;
-        }
-
-        return false;
+        return hull;
     }
 
-    /// <summary>
-    /// Determines whether the first point follows the second point
-    /// in lexicographical order, comparing X coordinates first and Y coordinates second.
-    /// </summary>
-    public static bool operator >(Point a, Point b)
+    private static int CompareLexicographically(int[] a, int[] b)
     {
-        if (a.X > b.X)
-        {
-            return true;
-        }
+        int comparison = a[0].CompareTo(b[0]);
 
-        if (a.X == b.X && a.Y > b.Y)
-        {
-            return true;
-        }
-
-        return false;
+        return comparison != 0
+            ? comparison
+            : a[1].CompareTo(b[1]);
     }
 
-    /// <summary>
-    /// Converts an integer array containing two coordinates into a point.
-    /// </summary>
-    /// <param name="array">An array where the first element represents X and the second represents Y.</param>
-    /// <returns>A point with the specified coordinates.</returns>
-    public static implicit operator Point(int[] array) => new(array[0], array[1]);
-
-    /// <summary>
-    /// Implicitly converts a point to an array containing its X and Y coordinates.
-    /// </summary>
-    /// <param name="p">The point to convert.</param>
-    public static implicit operator int[](Point p) => [p.X, p.Y];
-
-    /// <summary>
-    /// Computes the squared Euclidean distance between two points.
-    /// </summary>
-    /// <remarks>
-    /// Avoids calculating the square root, making it suitable for distance comparisons.
-    /// </remarks>
-    /// <param name="a">The first point.</param>
-    /// <param name="b">The second point.</param>
-    /// <returns>The squared Euclidean distance between the points.</returns>
-    public static long GetSquaredDistance(Point a, Point b)
+    private static long CrossProduct(int[] a, int[] b, int[] c)
     {
-        long dx = (long)a.X - b.X;
-        long dy = (long)a.Y - b.Y;
+        return ((long)b[0] - a[0]) * ((long)c[1] - a[1])
+             - ((long)b[1] - a[1]) * ((long)c[0] - a[0]);
+    }
+
+    private static long GetSquaredDistance(int[] a, int[] b)
+    {
+        long dx = (long)a[0] - b[0];
+        long dy = (long)a[1] - b[1];
 
         return dx * dx + dy * dy;
-    }
-
-    /// <summary>
-    /// Computes the cross product of vectors AB and AC.
-    /// </summary>
-    /// <remarks>
-    /// The sign of the result indicates the orientation of the three points:
-    /// <list type="bullet">
-    /// <item><description>Positive: counterclockwise turn.</description></item>
-    /// <item><description>Negative: clockwise turn.</description></item>
-    /// <item><description>Zero: the points are collinear.</description></item>
-    /// </list>
-    /// </remarks>
-    /// <param name="a">The origin point of both vectors.</param>
-    /// <param name="b">The endpoint of the first vector.</param>
-    /// <param name="c">The endpoint of the second vector.</param>
-    /// <returns>The signed cross product of vectors AB and AC.</returns>
-    public static long CrossProduct(Point a, Point b, Point c)
-    {
-        return ((long)b.X - a.X) * ((long)c.Y - a.Y) - ((long)b.Y - a.Y) * ((long)c.X - a.X);
     }
 }
