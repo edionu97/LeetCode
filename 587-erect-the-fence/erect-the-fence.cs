@@ -56,6 +56,13 @@ public class Solution
                 }
 
                 return pivot;
+
+                static int CompareLexicographically(int[] a, int[] b)
+                {
+                    int comparison = a[0].CompareTo(b[0]);
+
+                    return comparison != 0  ? comparison : a[1].CompareTo(b[1]);
+                }
             }
         }
 
@@ -109,19 +116,9 @@ public class Solution
             }    
         }
 
-        private static int CompareLexicographically(int[] a, int[] b)
-        {
-            int comparison = a[0].CompareTo(b[0]);
-
-            return comparison != 0
-                ? comparison
-                : a[1].CompareTo(b[1]);
-        }
-
         private static long CrossProduct(int[] a, int[] b, int[] c)
         {
-            return ((long)b[0] - a[0]) * ((long)c[1] - a[1])
-                - ((long)b[1] - a[1]) * ((long)c[0] - a[0]);
+            return ((long)b[0] - a[0]) * ((long)c[1] - a[1]) - ((long)b[1] - a[1]) * ((long)c[0] - a[0]);
         }
 
         private static long GetSquaredDistance(int[] a, int[] b)
