@@ -5,12 +5,6 @@ public class Solution
 {
     public int NumDistinct(string s, string t)
     {
-        if (t.Length == 0)
-            return 1;
-
-        if (s.Length < t.Length)
-            return 0;
-
         // Build a directed transition graph based on consecutive characters in t.
         // Each transition stores the remaining subsequence length for that occurrence.
         Dictionary<char, Dictionary<char, List<int>>> transitionGraph = [];
