@@ -2,9 +2,18 @@ using System.Runtime.InteropServices;
 
 public class Solution 
 {
-   public IList<IList<int>> CriticalConnections(int n, IList<IList<int>> connections)
+    /// <summary>
+    /// Finds all critical connections (bridges) in an undirected network.
+    /// Uses DFS to assign traversal indices and a Union-Find-like structure
+    /// to track and merge reachable DFS representatives.
+    /// An edge is critical if its endpoints resolve to different representatives.
+    /// </summary>
+    /// <param name="n">The number of nodes in the network.</param>
+    /// <param name="connections">The undirected edges connecting the nodes.</param>
+    /// <returns>A collection containing all critical connections.</returns>
+    public IList<IList<int>> CriticalConnections(int n, IList<IList<int>> connections)
     {
-        // Build the graph by iterating though connection list
+        // Build the graph by iterating through the connection list.
         Dictionary<int, List<int>> graph = [];
         foreach (IList<int> connection in connections)
         {
@@ -17,7 +26,7 @@ public class Solution
             (yList ??= []).Add(x);
         }
 
-        // Build the metadata which will help us determine what edge is critcal or not
+        // Extract the DFS metadata used to determine which connections are critical.
         GraphMetada graphMetadata = DoDfsAndExtractGraphMetadata(n, graph);
 
         List<IList<int>> criticalEdges = [];
@@ -35,31 +44,34 @@ public class Solution
 
         bool IsNotCritical(int x, int y, GraphMetada metadata)
         {
-            // Edge is not critical since from both y and x we arrive to a upper node so edge (x, y) is not critical
+            // If both endpoints have the same representative,
+            // they are connected through the DFS traversal.
             if (metadata.Up[x] == metadata.Up[y])
             {
                 return true;
             }
 
-            // Lazly resolve the actual value for x and y via changes
+            // Resolve the final representatives by following the Changes links.
             int findX = Find(metadata.Up[x]), findY = Find(metadata.Up[y]);
 
-            // Zero is not a valid value since we're starting nodecount from 1
+            // Zero is not a valid representative since node counting starts from 1.
             if (findX == 0 || findY == 0)
             {
                 return false;
             }
 
-            // Edge is not critical since from both y and x we arrive to a upper node so edge (x, y) is not critical
+            // The edge is not critical if both endpoints resolve to the same representative.
             return findX == findY;
 
             int Find(int x)
             {
+                // A zero value in Changes means that the current index is a representative.
                 if (metadata.Changes[x] == 0)
                 {
                     return x;
                 }
 
+                // Compress the path by linking the current index directly to its final representative.
                 return metadata.Changes[x] = Find(metadata.Changes[x]);
             }
         }
@@ -68,13 +80,13 @@ public class Solution
         {
             int[] changes = new int[n + 1], up = new int[n];
 
-            // Total number of nodes found in graph
+            // Total number of nodes discovered during DFS.
             int nodeCnt = 0;
 
-            // Array of storing which nodes have been already visited
+            // Tracks which nodes have already been visited.
             bool[] visited = new bool[n];
 
-            // Iterate through nodes and do a dfs
+            // Start DFS from every unvisited node.
             for (int i = 0; i < n; ++i)
             {
                 if (visited[i])
@@ -93,27 +105,29 @@ public class Solution
 
             void Dfs(int x, int? parent)
             {
-                // Assume intially we cant go anywhere up
+                // Assign a unique DFS index to the current node.
                 up[x] = ++nodeCnt;
 
-                // Mark as visited
+                // Mark the current node as visited.
                 visited[x] = true;
 
                 foreach (int y in graph[x])
                 {
-                    // Ignore parent since (x, y) is same as (y, x) in unorientated graph
+                    // Ignore the parent edge because the graph is undirected.
                     if (y == parent)
                     {
                         continue;
                     }
 
-                    // Ignore aleady visited nodes
+                    // Explore unvisited neighbors recursively.
                     if (!visited[y])
                     {
                         Dfs(y, x);
                     }
 
-                    // Update the earliest node we have access from x that we can visit via a back move
+                    // If the neighbor has a smaller DFS representative,
+                    // redirect the current representative to that index.
+                    // This records the ability to reach an earlier DFS position.
                     if (up[x] > up[y])
                     {
                         changes[up[x]] = up[y];
