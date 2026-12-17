@@ -52,11 +52,7 @@ public class Solution
             // Normalize the sign so equivalent lines have identical coefficients.
             long sign = a != 0 ? (a < 0 ? -1 : 1) : (b < 0 ? -1 : 1);
 
-            return new Line(
-                a / gcd * sign,
-                b / gcd * sign,
-                c / gcd * sign
-            );
+            return new Line(a / gcd * sign, b / gcd * sign, c / gcd * sign);
 
             static long Gcd(long a, long b)
             {
