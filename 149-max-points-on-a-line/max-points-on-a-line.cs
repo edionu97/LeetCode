@@ -59,6 +59,11 @@ public class Solution
                 a = Math.Abs(a);
                 b = Math.Abs(b);
 
+                if(a == 1 || b == 1)
+                {
+                    return 1;
+                }
+
                 while (b != 0)
                 {
                     long r = a % b;
