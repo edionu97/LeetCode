@@ -170,11 +170,13 @@ public class Solution
             // Initialize the prefix function.
             kmpPrefix[0] = 0;
 
+            int maxAllowedPrefixSize = Math.Min(b.Length, a.Length);
+
             for (int i = 1, k = 0; i < a.Length + b.Length; ++i)
             {
                 // Fall back to the previous longest border on mismatch.
                 // Also enforce the maximum possible overlap, which cannot exceed the length of either input string.
-                while ((k > 0 && buffer[i] != buffer[k]) || (k >= Math.Min(b.Length, a.Length)))
+                while ((k > 0 && buffer[i] != buffer[k]) || (k >= maxAllowedPrefixSize))
                 {
                     k = kmpPrefix[k - 1];
                 }
