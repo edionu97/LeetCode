@@ -38,6 +38,10 @@ public class Solution
                         continue;
                     }
 
+                    // Compute the mask without node i (we're now adding node i, so it should not exist in combindation of node j)
+                    // In order to do that we reverse compute the 2^i, we negate it and than we do a bitwise and to get the value of mask without bit i
+                    uint maskWithoutI = mask & ~(1u << i);
+
                     // Having the current mask containing the node i find also those masks which are containing the node j
                     for (int j = 0; j < words.Length; ++j)
                     {
@@ -47,10 +51,6 @@ public class Solution
                         {
                             continue;
                         }
-
-                        // Compute the mask without node i (we're now adding node i, so it should not exist in combindation of node j)
-                        // In order to do that we reverse compute the 2^i, we negate it and than we do a bitwise and to get the value of mask without bit i
-                        uint maskWithoutI = mask & ~(1u << i);
 
                         // We take the node j and we put it in front of node i 
                         // The cost we obtain here is len(words[j] + words[i] - overlap[j, i])
