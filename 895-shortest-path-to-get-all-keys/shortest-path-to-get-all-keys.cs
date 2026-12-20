@@ -6,35 +6,29 @@ public class Solution
 
     public int ShortestPathAllKeys(string[] grid)
     {
-        // Extract the starting position and the key metadata (coordinates and compressed indices).
-        // Coordinate compression maps the key domain from [a-z] to [0, K), where K is the number of keys.
         var (startPosition, keyMetadata, keyCount) = GetStartingPointAndKeyCoordinates(grid);
 
-        // Reuse a single visited array across all BFS executions.
-        // Each BFS gets a unique ID, allowing visited cells to be identified without clearing the array.
         int[] visited = new int[grid.Length * grid[0].Length];
         int bfsId = 0;
 
-        // Find all keys that are initially accessible from the starting position.
-        PriorityQueue<(PositionWithDistance Key, int KeyMask), int> keyQueue = GetAccessibleKeysFromStart(startPosition, keyMetadata, grid, visited, ref bfsId);
+        PriorityQueue<(PositionWithDistance Key, int KeyMask), int> keyQueue =
+            GetAccessibleKeysFromStart(startPosition, keyMetadata, grid, visited, ref bfsId);
 
-        Dictionary<(Position Position, int KeyMask), int> minimumCosts = [];
+        int[,] minimumCosts = new int[grid.Length * grid[0].Length, 1 << keyCount];
 
-        // Explore states in increasing order of their accumulated path cost.
         while (keyQueue.TryDequeue(out var state, out _))
         {
             var (key, keyMask) = state;
 
-            var currentState = (key.Position, keyMask);
+            int positionIndex = key.Position.X * grid[0].Length + key.Position.Y;
 
-            // Skip this state if an equal or cheaper path to the same position with the same collected keys was already found.
-            if (minimumCosts.TryGetValue(currentState, out int previousCost) &&
-                previousCost <= key.Distance)
+            // Skip states that have already been processed.
+            if (minimumCosts[positionIndex, keyMask] != 0)
             {
                 continue;
             }
 
-            minimumCosts[currentState] = key.Distance;
+            minimumCosts[positionIndex, keyMask] = key.Distance;
 
             // The first complete state extracted from the priority queue has the minimum possible distance.
             if (keyMask == (1 << keyCount) - 1)
