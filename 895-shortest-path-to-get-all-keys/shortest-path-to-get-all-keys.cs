@@ -9,7 +9,7 @@ public class Solution
     {
         // Extract the starting position and the key metadata (coordinates and compressed indices).
         // Coordinate compression maps the key domain from [a-z] to [0, K), where K is the number of keys.
-        var (startPosition, keyMetadata) = GetStartingPointAndKeyCoordinates(grid);
+        var (startPosition, keyMetadata, keyCount) = GetStartingPointAndKeyCoordinates(grid);
 
         // Keep the min number of moves.
         int lowestMoves = int.MaxValue;
@@ -23,7 +23,7 @@ public class Solution
         // Run a BFS from each key to the starting position, allowing traversal only through empty cells.
         // Each queue entry stores the key coordinates, its shortest distance from the start, and a bitmask representing the collected keys.
         Queue<(PositionWithDistance Key, int KeyMask)> keyQueue =
-            GetAccessibleKeysFromStart(startPosition, keyMetadata.Values, grid, visited, ref bfsId);
+            GetAccessibleKeysFromStart(startPosition, keyMetadata, grid, visited, ref bfsId);
 
         Dictionary<(Position Position, int KeyMask), int> minimumCosts = [];
 
@@ -45,13 +45,13 @@ public class Solution
             minimumCosts[state] = key.Distance;
 
             // Update the minimum distance if all keys have been collected.
-            if (keyMask == (1 << keyMetadata.Count) - 1)
+            if (keyMask == (1 << keyCount) - 1)
             {
                 lowestMoves = Math.Min(lowestMoves, key.Distance);
             }
 
             // Prune this state if its current cost cannot improve the best solution found so far.
-            // All movement costs are positive, so any continuation would have an equal or greater cost.
+            // All movement costs are positive, so any continuation would be an equal or greater cost.
             if (key.Distance >= lowestMoves)
             {
                 continue;
@@ -74,7 +74,7 @@ public class Solution
     /// <param name="key">The current key position and the distance accumulated so far.</param>
     /// <param name="collectedKeys">The bitmask representing the keys already collected.</param>
     /// <param name="grid">The grid in which the search is performed.</param>
-    /// <param name="keyMetadata">A mapping of each key to its position and compressed index.</param>
+    /// <param name="keyMetadata">An array mapping each key to its position and compressed index.</param>
     /// <param name="keyQueue">The queue containing states to be explored.</param>
     /// <param name="visited">The shared array used to track visited cells across BFS executions.</param>
     /// <param name="bfsId">The ID assigned to the current BFS execution.</param>
@@ -82,7 +82,7 @@ public class Solution
         PositionWithDistance key,
         int collectedKeys,
         string[] grid,
-        Dictionary<char, KeyMetadata> keyMetadata,
+        KeyMetadata[] keyMetadata,
         Queue<(PositionWithDistance Key, int KeyMask)> keyQueue,
         int[] visited,
         ref int bfsId)
@@ -108,7 +108,7 @@ public class Solution
 
                 // Update the collected keys mask with the newly discovered key.
                 int newCollectedKeys =
-                    collectedKeys | 1 << keyMetadata[grid[position.X][position.Y]].Index;
+                    collectedKeys | 1 << keyMetadata[grid[position.X][position.Y] - 'a'].Index;
 
                 // Enqueue the new state directly.
                 keyQueue.Enqueue((newKeyDistance, newCollectedKeys));
@@ -162,7 +162,7 @@ public class Solution
                 char lockKey = char.ToLower(@lock);
 
                 // Retrieve the corresponding key index.
-                int keyIdx = keyMetadata[lockKey].Index;
+                int keyIdx = keyMetadata[lockKey - 'a'].Index;
 
                 return (collectedKeys & (1 << keyIdx)) == 0;
             }
@@ -175,7 +175,7 @@ public class Solution
             if (char.IsLower(key))
             {
                 // Retrieve the corresponding key index.
-                int keyIdx = keyMetadata[key].Index;
+                int keyIdx = keyMetadata[key - 'a'].Index;
 
                 return (collectedKeys & (1 << keyIdx)) == 0;
             }
@@ -191,14 +191,21 @@ public class Solution
     /// </summary>
     /// <param name="grid">The grid to scan for the starting position and keys.</param>
     /// <returns>
-    /// A tuple containing the starting position (@) and a dictionary mapping each key
-    /// to its position and compressed index.
+    /// A tuple containing the starting position (@), an array mapping each key
+    /// to its position and compressed index, and the total number of keys.
     /// </returns>
-    static (Position, Dictionary<char, KeyMetadata>) GetStartingPointAndKeyCoordinates(string[] grid)
+    static (Position, KeyMetadata[], int) GetStartingPointAndKeyCoordinates(string[] grid)
     {
         Position startPosition = new();
 
-        Dictionary<char, KeyMetadata> keyMetadata = [];
+        KeyMetadata[] keyMetadata = new KeyMetadata[26];
+
+        for (int i = 0; i < keyMetadata.Length; ++i)
+        {
+            keyMetadata[i] = new KeyMetadata(default, -1);
+        }
+
+        int keyCount = 0;
 
         for (int i = 0; i < grid.Length; ++i)
         {
@@ -214,13 +221,13 @@ public class Solution
                 // Key.
                 if (char.IsLower(grid[i][j]))
                 {
-                    keyMetadata[grid[i][j]] =
-                        new KeyMetadata(new Position(i, j), keyMetadata.Count);
+                    keyMetadata[grid[i][j] - 'a'] =
+                        new KeyMetadata(new Position(i, j), keyCount++);
                 }
             }
         }
 
-        return (startPosition, keyMetadata);
+        return (startPosition, keyMetadata, keyCount);
     }
 
     /// <summary>
@@ -240,7 +247,7 @@ public class Solution
     /// </returns>
     private static Queue<(PositionWithDistance, int)> GetAccessibleKeysFromStart(
         Position startPosition,
-        IEnumerable<KeyMetadata> keyMetadata,
+        KeyMetadata[] keyMetadata,
         string[] grid,
         int[] visited,
         ref int bfsId)
@@ -249,6 +256,11 @@ public class Solution
 
         foreach (var (keyCoordinates, keyIndex) in keyMetadata)
         {
+            if (keyIndex == -1)
+            {
+                continue;
+            }
+
             // Assign a unique ID to this BFS execution.
             int currentBfsId = ++bfsId;
 
