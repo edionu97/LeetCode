@@ -1,4 +1,3 @@
-
 public class Solution 
 {
     private static readonly int[] Dx = [-1, 1, 0, 0];
@@ -221,8 +220,7 @@ public class Solution
                 // Key.
                 if (char.IsLower(grid[i][j]))
                 {
-                    keyMetadata[grid[i][j] - 'a'] =
-                        new KeyMetadata(new Position(i, j), keyCount++);
+                    keyMetadata[grid[i][j] - 'a'] = new KeyMetadata(new Position(i, j), keyCount++);
                 }
             }
         }
@@ -283,11 +281,9 @@ public class Solution
             distance = int.MaxValue;
 
             int columns = grid[0].Length;
-
             visited[keyCoord.X * columns + keyCoord.Y] = currentBfsId;
 
-            Queue<PositionWithDistance> queue =
-                new([new PositionWithDistance(keyCoord, 0)]);
+            Queue<PositionWithDistance> queue = new([new PositionWithDistance(keyCoord, 0)]);
 
             while (queue.Count > 0)
             {
