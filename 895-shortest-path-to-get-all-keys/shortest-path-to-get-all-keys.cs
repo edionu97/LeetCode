@@ -16,8 +16,7 @@ public class Solution
         int bfsId = 0;
 
         // Find all keys that are initially accessible from the starting position.
-        PriorityQueue<(PositionWithDistance Key, int KeyMask), int> keyQueue =
-            GetAccessibleKeysFromStart(startPosition, keyMetadata, grid, visited, ref bfsId);
+        PriorityQueue<(PositionWithDistance Key, int KeyMask), int> keyQueue = GetAccessibleKeysFromStart(startPosition, keyMetadata, grid, visited, ref bfsId);
 
         Dictionary<(Position Position, int KeyMask), int> minimumCosts = [];
 
@@ -43,8 +42,7 @@ public class Solution
                 return key.Distance;
             }
 
-            EnqueueAccessibleKeysFromCurrentKey(
-                key, keyMask, grid, keyMetadata, keyQueue, visited, ref bfsId);
+            EnqueueAccessibleKeysFromCurrentKey(key, keyMask, grid, keyMetadata, keyQueue, visited, ref bfsId);
         }
 
         return -1;
@@ -93,8 +91,7 @@ public class Solution
                 PositionWithDistance newKeyDistance = new(position, cost);
 
                 // Update the collected keys mask with the newly discovered key.
-                int newCollectedKeys =
-                    collectedKeys | 1 << keyMetadata[grid[position.X][position.Y] - 'a'].Index;
+                int newCollectedKeys = collectedKeys | 1 << keyMetadata[grid[position.X][position.Y] - 'a'].Index;
 
                 // Enqueue the new state with its accumulated path cost as priority.
                 keyQueue.Enqueue((newKeyDistance, newCollectedKeys), cost);
@@ -114,7 +111,6 @@ public class Solution
                 }
 
                 int newPositionIndex = newPosition.X * columns + newPosition.Y;
-
                 if (visited[newPositionIndex] == currentBfsId)
                 {
                     continue;
@@ -207,8 +203,7 @@ public class Solution
                 // Key.
                 if (char.IsLower(grid[i][j]))
                 {
-                    keyMetadata[grid[i][j] - 'a'] =
-                        new KeyMetadata(new Position(i, j), keyCount++);
+                    keyMetadata[grid[i][j] - 'a'] = new KeyMetadata(new Position(i, j), keyCount++);
                 }
             }
         }
@@ -274,8 +269,7 @@ public class Solution
 
             visited[keyCoord.X * columns + keyCoord.Y] = currentBfsId;
 
-            Queue<PositionWithDistance> queue =
-                new([new PositionWithDistance(keyCoord, 0)]);
+            Queue<PositionWithDistance> queue = new([new PositionWithDistance(keyCoord, 0)]);
 
             while (queue.Count > 0)
             {
