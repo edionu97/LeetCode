@@ -40,20 +40,19 @@ public class Solution
                 continue;
             }
 
-            foreach (var item in GetAccessibleKeysFromCurrentKey(key, keyMask, grid, keyMetadata))
-            {
-                keyQueue.Enqueue(item);
-            }
+            EnqueueAccessibleKeysFromCurrentKey(
+                key, keyMask, grid, keyMetadata, keyQueue);
         }
 
         return lowestMoves == int.MaxValue ? -1 : lowestMoves;
     }
 
-    static IEnumerable<(PositionWithDistance, int)> GetAccessibleKeysFromCurrentKey(
+    static void EnqueueAccessibleKeysFromCurrentKey(
         PositionWithDistance key,
         int collectedKeys,
         string[] grid,
-        Dictionary<char, KeyMetadata> keyMetadata)
+        Dictionary<char, KeyMetadata> keyMetadata,
+        Queue<(PositionWithDistance Key, int KeyMask)> keyQueue)
     {
         int columns = grid[0].Length;
 
@@ -73,7 +72,7 @@ public class Solution
                 int newCollectedKeys =
                     collectedKeys | 1 << keyMetadata[grid[position.X][position.Y]].Index;
 
-                yield return (newKeyDistance, newCollectedKeys);
+                keyQueue.Enqueue((newKeyDistance, newCollectedKeys));
 
                 continue;
             }
@@ -109,8 +108,6 @@ public class Solution
                 queue.Enqueue(new PositionWithDistance(newPosition, cost + 1));
             }
         }
-
-        yield break;
 
         bool IsLockedLock(char @lock)
         {
