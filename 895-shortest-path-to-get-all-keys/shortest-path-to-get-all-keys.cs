@@ -1,4 +1,3 @@
-
 public class Solution 
 {
     private static readonly int[] Dx = [-1, 1, 0, 0];
@@ -11,57 +10,44 @@ public class Solution
         // Coordinate compression maps the key domain from [a-z] to [0, K), where K is the number of keys.
         var (startPosition, keyMetadata, keyCount) = GetStartingPointAndKeyCoordinates(grid);
 
-        // Keep the min number of moves.
-        int lowestMoves = int.MaxValue;
-
         // Reuse a single visited array across all BFS executions.
         // Each BFS gets a unique ID, allowing visited cells to be identified without clearing the array.
         int[] visited = new int[grid.Length * grid[0].Length];
         int bfsId = 0;
 
         // Find all keys that are initially accessible from the starting position.
-        // Run a BFS from each key to the starting position, allowing traversal only through empty cells.
-        // Each queue entry stores the key coordinates, its shortest distance from the start, and a bitmask representing the collected keys.
-        Queue<(PositionWithDistance Key, int KeyMask)> keyQueue =
+        PriorityQueue<(PositionWithDistance Key, int KeyMask), int> keyQueue =
             GetAccessibleKeysFromStart(startPosition, keyMetadata, grid, visited, ref bfsId);
 
         Dictionary<(Position Position, int KeyMask), int> minimumCosts = [];
 
-        // Explore the states to find the shortest path that collects all keys,
-        // allowing traversal through locks whose corresponding keys have been collected.
-        while (keyQueue.Count > 0)
+        // Explore states in increasing order of their accumulated path cost.
+        while (keyQueue.TryDequeue(out var state, out _))
         {
-            var (key, keyMask) = keyQueue.Dequeue();
+            var (key, keyMask) = state;
 
-            var state = (key.Position, keyMask);
+            var currentState = (key.Position, keyMask);
 
             // Skip this state if an equal or cheaper path to the same position with the same collected keys was already found.
-            if (minimumCosts.TryGetValue(state, out int previousCost) &&
+            if (minimumCosts.TryGetValue(currentState, out int previousCost) &&
                 previousCost <= key.Distance)
             {
                 continue;
             }
 
-            minimumCosts[state] = key.Distance;
+            minimumCosts[currentState] = key.Distance;
 
-            // Update the minimum distance if all keys have been collected.
+            // The first complete state extracted from the priority queue has the minimum possible distance.
             if (keyMask == (1 << keyCount) - 1)
             {
-                lowestMoves = Math.Min(lowestMoves, key.Distance);
-            }
-
-            // Prune this state if its current cost cannot improve the best solution found so far.
-            // All movement costs are positive, so any continuation would be an equal or greater cost.
-            if (key.Distance >= lowestMoves)
-            {
-                continue;
+                return key.Distance;
             }
 
             EnqueueAccessibleKeysFromCurrentKey(
                 key, keyMask, grid, keyMetadata, keyQueue, visited, ref bfsId);
         }
 
-        return lowestMoves == int.MaxValue ? -1 : lowestMoves;
+        return -1;
     }
 
     /// <summary>
@@ -75,7 +61,7 @@ public class Solution
     /// <param name="collectedKeys">The bitmask representing the keys already collected.</param>
     /// <param name="grid">The grid in which the search is performed.</param>
     /// <param name="keyMetadata">An array mapping each key to its position and compressed index.</param>
-    /// <param name="keyQueue">The queue containing states to be explored.</param>
+    /// <param name="keyQueue">The priority queue containing states ordered by accumulated path cost.</param>
     /// <param name="visited">The shared array used to track visited cells across BFS executions.</param>
     /// <param name="bfsId">The ID assigned to the current BFS execution.</param>
     static void EnqueueAccessibleKeysFromCurrentKey(
@@ -83,7 +69,7 @@ public class Solution
         int collectedKeys,
         string[] grid,
         KeyMetadata[] keyMetadata,
-        Queue<(PositionWithDistance Key, int KeyMask)> keyQueue,
+        PriorityQueue<(PositionWithDistance Key, int KeyMask), int> keyQueue,
         int[] visited,
         ref int bfsId)
     {
@@ -110,8 +96,8 @@ public class Solution
                 int newCollectedKeys =
                     collectedKeys | 1 << keyMetadata[grid[position.X][position.Y] - 'a'].Index;
 
-                // Enqueue the new state directly.
-                keyQueue.Enqueue((newKeyDistance, newCollectedKeys));
+                // Enqueue the new state with its accumulated path cost as priority.
+                keyQueue.Enqueue((newKeyDistance, newCollectedKeys), cost);
 
                 // Do not expand through this key; it will be explored in its own BFS.
                 continue;
@@ -233,7 +219,7 @@ public class Solution
     /// <summary>
     /// Finds all keys that are initially reachable from the starting position (@),
     /// using only empty cells as traversable paths.
-    /// Each reachable key is added to the queue with its shortest distance from the start
+    /// Each reachable key is added to the priority queue with its shortest distance from the start
     /// and a bitmask representing the collected key.
     /// </summary>
     /// <param name="startPosition">The initial position (@) in the grid.</param>
@@ -242,17 +228,17 @@ public class Solution
     /// <param name="visited">The shared array used to track visited cells across BFS executions.</param>
     /// <param name="bfsId">The ID assigned to each BFS execution.</param>
     /// <returns>
-    /// A queue containing each initially reachable key, its shortest distance from the start,
+    /// A priority queue containing each initially reachable key, its shortest distance from the start,
     /// and its corresponding collected-key bitmask.
     /// </returns>
-    private static Queue<(PositionWithDistance, int)> GetAccessibleKeysFromStart(
+    private static PriorityQueue<(PositionWithDistance, int), int> GetAccessibleKeysFromStart(
         Position startPosition,
         KeyMetadata[] keyMetadata,
         string[] grid,
         int[] visited,
         ref int bfsId)
     {
-        Queue<(PositionWithDistance, int)> keyQueue = [];
+        PriorityQueue<(PositionWithDistance, int), int> keyQueue = new();
 
         foreach (var (keyCoordinates, keyIndex) in keyMetadata)
         {
@@ -269,7 +255,9 @@ public class Solution
                 continue;
             }
 
-            keyQueue.Enqueue((new PositionWithDistance(keyCoordinates, distance), 1 << keyIndex));
+            var key = new PositionWithDistance(keyCoordinates, distance);
+
+            keyQueue.Enqueue((key, 1 << keyIndex), distance);
         }
 
         return keyQueue;
