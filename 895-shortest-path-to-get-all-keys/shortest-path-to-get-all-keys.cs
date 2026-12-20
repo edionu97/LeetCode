@@ -1,3 +1,4 @@
+
 public class Solution 
 {
     private static readonly int[] Dx = [-1, 1, 0, 0];
@@ -24,7 +25,7 @@ public class Solution
         Queue<(PositionWithDistance Key, int KeyMask)> keyQueue =
             GetAccessibleKeysFromStart(startPosition, keyMetadata, grid, visited, ref bfsId);
 
-        int[,] minimumCosts = new int[visited.Length, 1 << keyCount];
+        Dictionary<(Position Position, int KeyMask), int> minimumCosts = [];
 
         // Explore the states to find the shortest path that collects all keys,
         // allowing traversal through locks whose corresponding keys have been collected.
@@ -32,16 +33,16 @@ public class Solution
         {
             var (key, keyMask) = keyQueue.Dequeue();
 
-            int positionIndex = key.Position.X * grid[0].Length + key.Position.Y;
-            int previousCost = minimumCosts[positionIndex, keyMask];
+            var state = (key.Position, keyMask);
 
             // Skip this state if an equal or cheaper path to the same position with the same collected keys was already found.
-            if (previousCost != 0 && previousCost <= key.Distance)
+            if (minimumCosts.TryGetValue(state, out int previousCost) &&
+                previousCost <= key.Distance)
             {
                 continue;
             }
 
-            minimumCosts[positionIndex, keyMask] = key.Distance;
+            minimumCosts[state] = key.Distance;
 
             // Update the minimum distance if all keys have been collected.
             if (keyMask == (1 << keyCount) - 1)
