@@ -18,11 +18,22 @@ public class Solution
         // Each queue entry stores the key coordinates, its shortest distance from the start, and a bitmask representing the collected keys.
         Queue<(PositionWithDistance Key, int KeyMask)> keyQueue = GetAccessibleKeysFromStart(startPosition, keyMetadata.Values, grid);
 
-        // Explore the states to find the shortest path that collects all keys,
-        // allowing traversal through locks whose corresponding keys have been collected.
+        // Stores the minimum cost for each (position, collected keys) configuration.
+        Dictionary<(Position Position, int KeyMask), int> minimumCosts = [];
+
         while (keyQueue.Count > 0)
         {
             var (key, keyMask) = keyQueue.Dequeue();
+
+            var state = (key.Position, keyMask);
+
+            // Skip this state if a better or equal path has already been found.
+            if (minimumCosts.TryGetValue(state, out int previousCost) && previousCost <= key.Distance)
+            {
+                continue;
+            }
+
+            minimumCosts[state] = key.Distance;
 
             // Update the minimum distance if all keys have been collected.
             if (keyMask == (1 << keyMetadata.Count) - 1)
@@ -31,7 +42,6 @@ public class Solution
             }
 
             // Prune this state if its current cost cannot improve the best solution found so far.
-            // All movement costs are positive, so any continuation would have an equal or greater cost.
             if (key.Distance >= lowestMoves)
             {
                 continue;
