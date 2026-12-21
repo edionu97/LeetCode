@@ -40,7 +40,6 @@ public class Solution
             int[] down = new int[n];
             int[] parent = new int[n];
             int[] level = new int[n];
-            bool[] visited = new bool[n];
 
             // Do a dfs and store required information
             int idx = 0;
@@ -59,9 +58,6 @@ public class Solution
                 // Track parent of current node
                 parent[node] = p;
 
-                // Mark node as visited
-                visited[node] = true;
-
                 // If there is a parent, update its related information
                 if (p != -1)
                 {
@@ -70,7 +66,7 @@ public class Solution
 
                 foreach (int child in graph[node] ?? [])
                 {
-                    if (visited[child])
+                    if (child == p)
                     {
                         continue;
                     }
