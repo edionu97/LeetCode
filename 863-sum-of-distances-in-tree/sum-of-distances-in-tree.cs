@@ -2,12 +2,27 @@ public class Solution
 {
     public int[] SumOfDistancesInTree(int n, int[][] edges)
     {
-        // Build the graph and represent it via adjacency list
-        List<int>[] graph = new List<int>[n];
+        // Compute the degree of each node
+        int[] degree = new int[n];
+
         foreach (int[] edge in edges)
         {
-            (graph[edge[0]] ??= []).Add(edge[1]);
-            (graph[edge[1]] ??= []).Add(edge[0]);
+            ++degree[edge[0]];
+            ++degree[edge[1]];
+        }
+
+        // Build the graph and represent it via adjacency list
+        List<int>[] graph = new List<int>[n];
+
+        for (int i = 0; i < n; ++i)
+        {
+            graph[i] = new List<int>(degree[i]);
+        }
+
+        foreach (int[] edge in edges)
+        {
+            graph[edge[0]].Add(edge[1]);
+            graph[edge[1]].Add(edge[0]);
         }
 
         int[] result = new int[n];
@@ -55,7 +70,7 @@ public class Solution
                 // Accumulate the distance from the starting node to all other nodes
                 result[start] += depth;
 
-                foreach (int child in graph[node] ?? [])
+                foreach (int child in graph[node])
                 {
                     if (child == p)
                     {
