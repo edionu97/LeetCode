@@ -21,8 +21,9 @@ public class Solution
             int node = dfs[i];
 
             // When re-rooting the tree at the current node, its descendants become closer by 1.
-            // The remaining nodes become farther by 1, except for the parent whose distance remain the same.
-            result[node] = result[parent[node]] - down[node] + (n - 1 - down[node]) - 1;
+            // The remaining nodes become farther by 1, except for the parent whose distance change
+            // is offset by the current node's distance change.
+            result[node] = result[parent[node]] + n - 2 * (down[node] + 1);
         }
 
         return result;
